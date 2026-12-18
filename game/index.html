@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Duel — a lantern-lit card duel</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --ink:#2a1a12; --parch:#f7e8c9; --parch2:#eed9ae; --gold:#e8b64c; --gold2:#b9822e;
+    --ember:#e2543e; --tide:#2e7fb8; --grove:#4d9a51; --void:#7a5fb0;
+    --felt:#173d33; --felt2:#0e2a23; --cream:#fff6e0;
+  }
+  html,body{height:100%}
+  body{
+    font-family:Georgia,'Times New Roman',serif;color:var(--cream);overflow:hidden;
+    background:
+      radial-gradient(900px 500px at 50% -10%, #5a3a63 0%, transparent 60%),
+      radial-gradient(700px 420px at 12% 110%, #274b63 0%, transparent 55%),
+      radial-gradient(700px 420px at 88% 110%, #63352b 0%, transparent 55%),
+      linear-gradient(180deg,#19102b 0%,#241536 45%,#120c22 100%);
+  }
+  #app{position:relative;width:1280px;height:800px;margin:0 auto;overflow:hidden}
+  /* hanging lanterns + stars, drawn with pure CSS gradients */
+  .stars{position:absolute;inset:0;background-image:
+    radial-gradient(2px 2px at 90px 70px,#fff8,transparent),radial-gradient(1.5px 1.5px at 260px 40px,#fff7,transparent),
+    radial-gradient(2px 2px at 520px 90px,#ffe9b0aa,transparent),radial-gradient(1.5px 1.5px at 760px 50px,#fff7,transparent),
+    radial-gradient(2px 2px at 1010px 80px,#fff8,transparent),radial-gradient(1.5px 1.5px at 1180px 45px,#ffe9b0aa,transparent),
+    radial-gradient(1.5px 1.5px at 640px 130px,#fff6,transparent),radial-gradient(1.5px 1.5px at 150px 170px,#fff5,transparent),
+    radial-gradient(1.5px 1.5px at 1130px 180px,#fff5,transparent)}
+  .lantern{position:absolute;top:-6px;width:54px;text-align:center;filter:drop-shadow(0 0 22px #ffb34799);animation:sway 5s ease-in-out infinite alternate;transform-origin:top center}
+  .lantern i{display:block;width:2px;height:64px;background:#0009;margin:0 auto}
+  .lantern b{display:block;width:46px;height:56px;margin:0 auto;border-radius:50%/42%;
+    background:radial-gradient(ellipse at 50% 42%,#fff3c4,#ffc46b 45%,#e8842c 78%,#b3541e);
+    border:2px solid #7a3c14;box-shadow:inset 0 0 0 3px #ffffff22, inset -8px 0 14px #0003}
+  .lantern s{display:block;width:10px;height:26px;margin:2px auto 0;background:linear-gradient(#c93b2e,#8e2418);border-radius:0 0 5px 5px;text-decoration:none}
+  @keyframes sway{from{transform:rotate(-2.4deg)}to{transform:rotate(2.4deg)}}
+  /* the table */
+  #table{position:absolute;left:50%;top:118px;transform:translateX(-50%);width:1120px;height:560px;border-radius:50%/46%;
+    background:
+      radial-gradient(ellipse at 50% 38%, #2b6a55 0%, var(--felt) 52%, var(--felt2) 100%);
+    border:14px solid #5b3a22;outline:3px solid var(--gold2);
+    box-shadow:0 34px 70px #000c, inset 0 0 90px #000a, inset 0 0 0 6px #ffffff10}
+  #table::after{content:"✦ EMBERFALL ✦";position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);
+    letter-spacing:.55em;font-size:15px;color:#f7e8c92e;font-weight:bold;white-space:nowrap}
+  .screen{position:absolute;inset:0;display:none}
+  .screen.on{display:block}
+  /* ---------- HUD ---------- */
+  .plate{position:absolute;width:330px;padding:10px 14px;border-radius:14px;
+    background:linear-gradient(180deg,#2e1d3add,#1c1129e6);border:2px solid #e8b64c66;box-shadow:0 8px 24px #0009}
+  .plate h3{font-size:19px;letter-spacing:.04em;color:var(--parch);display:flex;justify-content:space-between;align-items:baseline}
+  .plate h3 small{font-size:12px;color:#e8b64c;letter-spacing:.18em}
+  .bar{height:16px;margin-top:7px;border-radius:9px;background:#000a;border:1px solid #ffffff33;overflow:hidden;position:relative}
+  .bar i{display:block;height:100%;border-radius:9px;transition:width .55s ease}
+  .bar span{position:absolute;inset:0;text-align:center;font-size:12px;line-height:16px;font-weight:bold;text-shadow:0 1px 2px #000}
+  #oppPlate{left:26px;top:20px} #youPlate{left:26px;bottom:20px}
+  #oppHp i{background:linear-gradient(90deg,#b8322a,#e2543e,#ff8a5c)}
+  #youHp i{background:linear-gradient(90deg,#2e7d46,#4d9a51,#9ed67a)}
+  .chips{display:flex;gap:8px;margin-top:8px;font-size:13px}
+  .chip{padding:2px 10px;border-radius:20px;background:#ffffff14;border:1px solid #ffffff2e}
+  .chip b{color:var(--gold)}
+  #scorePlate{right:26px;top:20px;width:300px;text-align:right}
+  #scorePlate .big{font-size:30px;color:var(--gold);font-weight:bold;line-height:1.05}
+  #banner{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:8px 30px;border-radius:30px;
+    background:linear-gradient(180deg,#6b4423,#4a2c14);border:2px solid var(--gold);font-size:20px;letter-spacing:.14em;
+    box-shadow:0 8px 22px #000a;white-space:nowrap;z-index:5}
+  #banner small{display:block;text-align:center;font-size:11.5px;letter-spacing:.22em;color:#ffd98a}
+  /* opponent portrait, drawn in code as inline SVG from main.js */
+  #portrait{position:absolute;left:50%;top:60px;transform:translateX(-50%);width:104px;height:104px;z-index:3;
+    border-radius:50%;border:4px solid var(--gold);background:radial-gradient(circle at 50% 35%,#4a2c5a,#20122f);
+    box-shadow:0 10px 30px #000b,0 0 34px #e8842c55;overflow:hidden}
+  #portrait svg{width:100%;height:100%}
+  /* ---------- hands & cards ---------- */
+  .hand{position:absolute;left:50%;transform:translateX(-50%);display:flex;justify-content:center;z-index:4}
+  #oppHand{top:164px}
+  #youHand{bottom:38px;align-items:flex-end;min-height:196px}
+  .card{position:relative;width:132px;height:186px;border-radius:13px;flex:0 0 auto;color:var(--ink);
+    background:linear-gradient(165deg,var(--cream),var(--parch) 55%,var(--parch2));
+    border:3px solid #8a6a35;box-shadow:0 12px 26px #000a, inset 0 0 0 4px #fff8;
+    padding:8px 9px;transition:transform .18s ease, box-shadow .18s ease;user-select:none}
+  #youHand .card{margin:0 -7px;cursor:pointer}
+  #youHand .card:hover,#youHand .card.sel{transform:translateY(-26px) rotate(0deg)!important;z-index:9;
+    box-shadow:0 22px 38px #000c,0 0 0 3px var(--gold),0 0 26px #ffb34788}
+  #youHand .card.cant{filter:grayscale(.55) brightness(.82);cursor:not-allowed}
+  .card .cost{position:absolute;top:-11px;left:-11px;width:36px;height:36px;border-radius:50%;z-index:2;
+    background:radial-gradient(circle at 35% 30%,#bfe3ff,#2e7fb8 60%,#17557f);color:#fff;font-weight:bold;font-size:19px;
+    display:flex;align-items:center;justify-content:center;border:2.5px solid #eaf6ff;box-shadow:0 4px 10px #0008}
+  .card .nm{font-size:15.5px;font-weight:bold;line-height:1.12;min-height:35px;padding-left:22px}
+  .card .art{height:74px;border-radius:9px;margin:4px 0 6px;display:flex;align-items:center;justify-content:center;
+    font-size:46px;color:#fff;text-shadow:0 3px 8px #0009;border:2px solid #00000030;position:relative;overflow:hidden}
+  .card .art::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,#ffffff55,transparent 62%)}
+  .card .suit{font-size:10.5px;letter-spacing:.09em;white-space:nowrap;font-weight:bold;text-transform:uppercase}
+  .card .txt{font-size:13px;line-height:1.28;margin-top:2px}
+  .card .pow{position:absolute;right:8px;bottom:6px;font-size:21px;font-weight:bold}
+  .card .key{position:absolute;left:8px;bottom:6px;font-size:11px;color:#8a6a35;border:1px solid #8a6a3566;border-radius:4px;padding:0 5px}
+  .s-ember .art{background:linear-gradient(160deg,#ff9a5c,#e2543e 55%,#8e2418)} .s-ember .suit{color:var(--ember)}
+  .s-tide  .art{background:linear-gradient(160deg,#7ec3e8,#2e7fb8 55%,#144a73)} .s-tide  .suit{color:var(--tide)}
+  .s-grove .art{background:linear-gradient(160deg,#a8d67a,#4d9a51 55%,#265c2e)} .s-grove .suit{color:var(--grove)}
+  .s-void  .art{background:linear-gradient(160deg,#c2a8e8,#7a5fb0 55%,#3d2a63)} .s-void  .suit{color:var(--void)}
+  .back{width:92px;height:130px;margin:0 -13px;border-radius:11px;border:3px solid #8a6a35;
+    background:repeating-linear-gradient(45deg,#3a2450 0 9px,#2c1a40 9px 18px);
+    box-shadow:0 10px 20px #000a;display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--gold)}
+  .back::after{content:"✦";text-shadow:0 0 14px #ffb347}
+  /* centre clash zone */
+  #clash{position:absolute;left:50%;top:322px;transform:translateX(-50%);display:flex;gap:26px;align-items:center;z-index:3}
+  #clash .slot{width:118px;height:166px;border-radius:13px;border:2.5px dashed #f7e8c955;display:flex;align-items:center;justify-content:center;
+    color:#f7e8c988;font-size:13px;letter-spacing:.14em;text-align:center;background:#00000022}
+  #clash .card{width:118px;height:166px}
+  #clash .card .art{height:58px;font-size:38px}
+  #vs{font-size:26px;font-weight:bold;color:var(--gold);text-shadow:0 2px 10px #000}
+  #intent{position:absolute;right:38px;top:196px;width:178px;text-align:center;z-index:4}
+  #intent h4{font-size:12px;letter-spacing:.18em;white-space:nowrap;color:#ffb0a0;margin-bottom:6px;text-shadow:0 1px 3px #000}
+  #intent .card{width:118px;height:166px;margin:0 auto;transform:rotate(3deg)}
+  #intent .card .art{height:58px;font-size:38px}
+  #log{position:absolute;right:22px;bottom:132px;width:272px;min-height:74px;padding:10px 14px;border-radius:12px;
+    background:#140b20cc;border:1.5px solid #e8b64c44;font-size:14.5px;line-height:1.45;color:#f3e3bd}
+  #log b{color:var(--gold)}
+  .btn{font-family:inherit;cursor:pointer;border-radius:12px;border:2.5px solid var(--gold);
+    background:linear-gradient(180deg,#8a5a24,#5f3c14);color:var(--cream);font-size:18px;letter-spacing:.06em;
+    padding:12px 30px;box-shadow:0 8px 20px #000a;transition:transform .12s,filter .12s}
+  .btn:hover{filter:brightness(1.18);transform:translateY(-2px)}
+  .btn:disabled{filter:grayscale(.7) brightness(.7);cursor:not-allowed;transform:none}
+  #endBtn{position:absolute;right:52px;bottom:34px;z-index:6;font-size:20px;padding:14px 36px}
+  #tools{position:absolute;left:26px;top:196px;display:flex;flex-direction:column;gap:9px;z-index:6}
+  #tools button{font-family:inherit;cursor:pointer;width:148px;padding:8px 0;border-radius:10px;font-size:14.5px;
+    background:#241536d9;color:var(--parch);border:1.5px solid #e8b64c66}
+  #tools button:hover{background:#3a2450}
+  #floaters{position:absolute;inset:0;pointer-events:none;z-index:8}
+  .floater{position:absolute;font-size:34px;font-weight:bold;text-shadow:0 2px 6px #000;animation:rise 1.25s ease-out forwards}
+  @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.8)}18%{opacity:1}to{opacity:0;transform:translateY(-74px) scale(1.12)}}
+  .shake{animation:shk .4s ease}
+  @keyframes shk{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 9px))}60%{transform:translateX(calc(-50% + 8px))}}
+  /* ---------- title / end / pause ---------- */
+  .veil{position:absolute;inset:0;z-index:10;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 42%,#2a1a3d99,#0d0718d9 78%)}
+  .veil.on{display:flex}
+  .panel{width:760px;text-align:center;padding:44px 54px;border-radius:22px;
+    background:linear-gradient(180deg,#2e1d3af2,#1a1029f5);border:3px solid var(--gold);
+    box-shadow:0 30px 80px #000d, inset 0 0 60px #e8842c18}
+  .panel .kicker{letter-spacing:.42em;font-size:13px;color:#ffb46b}
+  .panel h1{font-size:74px;line-height:1.02;margin:10px 0 4px;color:var(--parch);
+    text-shadow:0 4px 0 #7a3c14,0 10px 34px #e8842c66}
+  .panel h1 em{font-style:normal;color:var(--gold)}
+  .panel p{font-size:17.5px;line-height:1.55;color:#efe0bd;margin:12px auto;max-width:620px}
+  .rules{display:flex;gap:12px;justify-content:center;margin:18px 0 6px}
+  .rules div{flex:1;padding:12px 10px;border-radius:12px;background:#ffffff0d;border:1.5px solid #e8b64c44;font-size:14px;line-height:1.45}
+  .rules b{display:block;font-size:22px;margin-bottom:4px}
+  .diff{display:flex;gap:12px;justify-content:center;margin:20px 0 4px}
+  .diff button{font-family:inherit;cursor:pointer;padding:11px 22px;border-radius:12px;font-size:16.5px;
+    background:#241536;color:var(--parch);border:2px solid #e8b64c55}
+  .diff button.on{background:linear-gradient(180deg,#8a5a24,#5f3c14);border-color:var(--gold);color:#fff;box-shadow:0 0 18px #ffb34766}
+  .panel .btn{font-size:23px;padding:15px 52px;margin-top:20px}
+  .keys{margin-top:18px;font-size:13.5px;color:#cbb98f;letter-spacing:.03em}
+  .keys b{color:var(--gold)}
+  #endTitle.win{color:#b7e39a;text-shadow:0 4px 0 #265c2e,0 10px 34px #4d9a5166}
+  #endTitle.lose{color:#ff9a86;text-shadow:0 4px 0 #8e2418,0 10px 34px #e2543e66}
+  .tally{display:flex;gap:14px;justify-content:center;margin:16px 0 2px}
+  .tally div{min-width:128px;padding:12px;border-radius:12px;background:#ffffff0d;border:1.5px solid #e8b64c44}
+  .tally b{display:block;font-size:30px;color:var(--gold)}
+  .tally span{font-size:12px;letter-spacing:.18em;color:#cbb98f}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="stars"></div>
+  <div class="lantern" style="left:120px"><i></i><b></b><s></s></div>
+  <div class="lantern" style="left:330px;animation-delay:-1.6s"><i style="height:38px"></i><b></b><s></s></div>
+  <div class="lantern" style="right:330px;animation-delay:-.8s"><i style="height:38px"></i><b></b><s></s></div>
+  <div class="lantern" style="right:120px;animation-delay:-2.4s"><i></i><b></b><s></s></div>
+  <div id="table"></div>
+
+  <section id="game" class="screen">
+    <div id="banner">YOUR TURN<small>ROUND 1 · PLAY CARDS, THEN END TURN</small></div>
+    <div class="plate" id="oppPlate">
+      <h3>The Ash Warden <small>OPPONENT</small></h3>
+      <div class="bar" id="oppHp"><i></i><span></span></div>
+      <div class="chips"><span class="chip">🛡 Guard <b id="oppGuard">0</b></span><span class="chip">🂠 Deck <b id="oppDeck">0</b></span></div>
+    </div>
+    <div class="plate" id="scorePlate">
+      <h3 style="justify-content:flex-end">SCORE</h3>
+      <div class="big" id="score">0</div>
+      <div class="chips" style="justify-content:flex-end"><span class="chip">Combo <b id="combo">×1</b></span><span class="chip">Round <b id="round">1</b></span></div>
+    </div>
+    <div id="portrait" aria-label="The Ash Warden"></div>
+    <div class="hand" id="oppHand"></div>
+    <div id="intent"><h4>⚠ WARDEN INTENDS</h4><div id="intentCard"></div></div>
+    <div id="clash"><div class="slot" id="slotYou">YOUR<br>CARD</div><div id="vs">✦</div><div class="slot" id="slotOpp">WARDEN<br>CARD</div></div>
+    <div id="tools">
+      <button id="pauseBtn">⏸ Pause (P)</button>
+      <button id="soundBtn">🔊 Sound (M)</button>
+      <button id="restartBtn">↺ Restart (R)</button>
+      <button id="helpBtn">? How to play</button>
+    </div>
+    <div class="plate" id="youPlate">
+      <h3>You, the Lantern Keeper <small>PLAYER</small></h3>
+      <div class="bar" id="youHp"><i></i><span></span></div>
+      <div class="chips"><span class="chip">🛡 Guard <b id="youGuard">0</b></span><span class="chip">◆ Energy <b id="energy">3/3</b></span><span class="chip">🂠 Deck <b id="youDeck">0</b></span></div>
+    </div>
+    <div class="hand" id="youHand"></div>
+    <div id="log"></div>
+    <button class="btn" id="endBtn">End Turn ⏎</button>
+    <div id="floaters"></div>
+  </section>
+
+  <div class="veil" id="titleVeil">
+    <div class="panel">
+      <div class="kicker">✦ A LANTERN-LIT CARD DUEL ✦</div>
+      <h1>EMBERFALL<br><em>DUEL</em></h1>
+      <p>The Ash Warden has snuffed every lantern on the river. Win them back,
+         card by card: spend <b>energy</b>, chain <b>suits</b> for combos, and read the
+         Warden's face-up <b>intent</b> before he strikes.</p>
+      <div class="rules">
+        <div><b style="color:#ff9a7a">♦ Ember</b>beats Grove<br>+2 damage</div>
+        <div><b style="color:#a8d67a">♣ Grove</b>beats Tide<br>+2 damage</div>
+        <div><b style="color:#8ec9ec">♥ Tide</b>beats Ember<br>+2 damage</div>
+        <div><b style="color:#c2a8e8">♠ Void</b>wild suit<br>draws &amp; tricks</div>
+      </div>
+      <div class="diff" id="diffRow">
+        <button data-diff="0">🕯 Apprentice</button>
+        <button data-diff="1" class="on">🏮 Adept</button>
+        <button data-diff="2">🔥 Warden</button>
+      </div>
+      <button class="btn" id="startBtn">▶ Light the Lanterns</button>
+      <div class="keys"><b>Click</b> or <b>1–6</b> play a card · <b>←→ + Enter</b> select · <b>Space</b> end turn · <b>P</b> pause · <b>M</b> sound</div>
+    </div>
+  </div>
+
+  <div class="veil" id="endVeil">
+    <div class="panel">
+      <div class="kicker" id="endKicker">✦ THE DUEL IS DONE ✦</div>
+      <h1 id="endTitle">VICTORY</h1>
+      <p id="endText"></p>
+      <div class="tally">
+        <div><b id="tScore">0</b><span>FINAL SCORE</span></div>
+        <div><b id="tRounds">0</b><span>ROUNDS</span></div>
+        <div><b id="tCards">0</b><span>CARDS PLAYED</span></div>
+        <div><b id="tBest">×1</b><span>BEST COMBO</span></div>
+      </div>
+      <button class="btn" id="againBtn">↺ Duel Again</button>
+      <div class="keys">Press <b>R</b> or <b>Enter</b> to play again · <b>T</b> for title</div>
+    </div>
+  </div>
+
+  <div class="veil" id="pauseVeil">
+    <div class="panel" style="width:560px">
+      <div class="kicker">✦ LANTERNS DIMMED ✦</div>
+      <h1 style="font-size:52px">PAUSED</h1>
+      <p>Spend energy to play cards. Ember beats Grove, Grove beats Tide,
+         Tide beats Ember (+2). Chaining the same suit grows your combo;
+         guard absorbs damage before health. The Warden's next card is always
+         face-up on the right — plan around it. Reduce him to 0 health first.</p>
+      <button class="btn" id="resumeBtn">▶ Resume</button>
+      <div class="keys"><b>P</b> resume · <b>R</b> restart · <b>M</b> sound</div>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
